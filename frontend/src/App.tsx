@@ -1,11 +1,13 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 
 import AdminDashboard from './pages/AdminDashboard';
 import TeacherDashboard from './pages/TeacherDashboard';
 import StudentDashboard from './pages/StudentDashboard';
 import CoursePlayer from './pages/CoursePlayer';
+import Calendar from './pages/Calendar';
+import LiveRoom from './pages/LiveRoom';
 
 // Dummy Pages (To be built out fully)
 const Login = () => <div className="p-10 text-center"><h1 className="text-3xl text-primary font-bold">Login Page</h1></div>;
@@ -19,8 +21,11 @@ const Dashboard = () => {
   return (
     <div>
       <div className="bg-gray-800 text-white p-4 flex justify-between items-center">
-        <h1 className="text-xl font-bold">Code & Coffee LMS</h1>
+        <h1 className="text-xl font-bold">
+          <Link to="/">Code & Coffee LMS</Link>
+        </h1>
         <div className="flex gap-4 items-center">
+          <Link to="/calendar" className="text-sm font-bold hover:text-gray-300">Calendar</Link>
           <span>Welcome, {user.name} ({user.role})</span>
           <button onClick={logout} className="px-4 py-2 bg-red-500 rounded text-sm font-bold hover:bg-red-600">Logout</button>
         </div>
@@ -60,6 +65,22 @@ function App() {
           element={
             <ProtectedRoute>
               <CoursePlayer />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/calendar" 
+          element={
+            <ProtectedRoute>
+              <Calendar />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/live/:id" 
+          element={
+            <ProtectedRoute>
+              <LiveRoom />
             </ProtectedRoute>
           } 
         />

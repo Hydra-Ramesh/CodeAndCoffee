@@ -6,6 +6,8 @@ import './config/redis'; // Initializes redis connection
 
 dotenv.config();
 
+import { initSocket } from './config/socket';
+
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
@@ -17,6 +19,9 @@ const startServer = async () => {
     const server = app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
     });
+
+    // Initialize Socket.io
+    initSocket(server);
 
     // Handle unhandled promise rejections
     process.on('unhandledRejection', (err: Error) => {
