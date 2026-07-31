@@ -52,6 +52,8 @@ export const getCourseById = async (req: Request, res: Response): Promise<void> 
   }
 };
 
+import axios from 'axios';
+
 // Update a course (Teacher who owns it or Admin)
 export const updateCourse = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -71,6 +73,28 @@ export const updateCourse = async (req: Request, res: Response): Promise<void> =
     }
 
     const updatedCourse = await Course.findByIdAndUpdate(courseId, req.body, { new: true });
+    
+    // Trigger AI Ingestion for any PDFs found in the updated course
+    if (updatedCourse && updatedCourse.modules) {
+      for (const module of updatedCourse.modules) {
+        for (const lesson of module.lessons) {
+          // Check lesson assignments for PDFs
+          for (const assignment of lesson.assignments) {
+            if (assignment.pdfUrl) {
+              try {
+                // Fire and forget
+                axios.post('http://localhost:8000/ingest', {
+                  courseId: courseId,
+                  lessonId: (lesson as any)._id?.toString() || 'unknown',
+                  pdfUrl: assignment.pdfUrl
+                }).catch(err => console.error('AI Ingest failed:', err.message));
+              } catch (e) {}
+            }
+          }
+        }
+      }
+    }
+
     res.status(200).json(updatedCourse);
   } catch (error) {
     console.error('Error updating course:', error);
