@@ -3,16 +3,29 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 
 import AdminDashboard from './pages/AdminDashboard';
+import TeacherDashboard from './pages/TeacherDashboard';
+import StudentDashboard from './pages/StudentDashboard';
 
 // Dummy Pages (To be built out fully)
 const Login = () => <div className="p-10 text-center"><h1 className="text-3xl text-primary font-bold">Login Page</h1></div>;
 const Signup = () => <div className="p-10 text-center"><h1 className="text-3xl text-primary font-bold">Signup Page</h1></div>;
+
 const Dashboard = () => {
-  const logout = useAuthStore((state) => state.logout);
+  const { user, logout } = useAuthStore((state) => state);
+  
+  if (!user) return null;
+
   return (
-    <div className="p-10 text-center">
-      <h1 className="text-3xl text-primary font-bold">LMS Dashboard</h1>
-      <button onClick={logout} className="mt-4 px-4 py-2 bg-red-500 text-white rounded">Logout</button>
+    <div>
+      <div className="bg-gray-800 text-white p-4 flex justify-between items-center">
+        <h1 className="text-xl font-bold">Code & Coffee LMS</h1>
+        <div className="flex gap-4 items-center">
+          <span>Welcome, {user.name} ({user.role})</span>
+          <button onClick={logout} className="px-4 py-2 bg-red-500 rounded text-sm font-bold hover:bg-red-600">Logout</button>
+        </div>
+      </div>
+      
+      {user.role === 'TEACHER' ? <TeacherDashboard /> : <StudentDashboard />}
     </div>
   );
 };
