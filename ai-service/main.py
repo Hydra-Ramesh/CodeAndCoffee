@@ -98,6 +98,77 @@ async def ingest_document(req: IngestRequest, background_tasks: BackgroundTasks)
     
     return {"status": "Accepted", "message": "Document ingestion started in background"}
 
+class ChatRequest(BaseModel):
+    courseId: str
+    query: str
+
+@app.post("/chat")
+async def chat_with_tutor(req: ChatRequest):
+    if not req.query or not req.courseId:
+        raise HTTPException(status_code=400, detail="courseId and query are required")
+    
+    # Generate embedding for the query
+    query_vector = model.encode(req.query).tolist()
+    
+    # Search Qdrant for relevant context
+    search_results = qdrant.search(
+        collection_name=COLLECTION_NAME,
+        query_vector=query_vector,
+        query_filter=models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="courseId",
+                    match=models.MatchValue(value=req.courseId)
+                )
+            ]
+        ),
+        limit=3
+    )
+    
+    context_chunks = [hit.payload["text"] for hit in search_results if hit.payload]
+    context_text = "\n\n".join(context_chunks)
+    
+    if not context_text:
+        return {"answer": "I don't have any specific information from this course to answer your question."}
+    
+    # Import inside function to avoid startup crash if API key is missing until it's actually used
+    try:
+        from langchain_google_genai import ChatGoogleGenerativeAI
+        from langchain.prompts import PromptTemplate
+        from langchain.schema.runnable import RunnableSequence
+        
+        llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash")
+        
+        prompt_template = """
+        You are an expert AI tutor for a course. Answer the student's question based strictly on the provided course context.
+        If the answer cannot be found in the context, politely state that you do not have enough information from the course materials.
+        
+        Context:
+        {context}
+        
+        Question:
+        {question}
+        
+        Answer:
+        """
+        
+        prompt = PromptTemplate(
+            input_variables=["context", "question"],
+            template=prompt_template
+        )
+        
+        chain = prompt | llm
+        
+        response = chain.invoke({"context": context_text, "question": req.query})
+        return {"answer": response.content}
+        
+    except Exception as e:
+        print(f"Error calling LLM: {e}")
+        # Fallback if LLM fails (e.g., no API key)
+        return {
+            "answer": f"Found relevant context, but LLM generation failed. Here is the raw context:\n\n{context_text}"
+        }
+
 @app.get("/health")
 def health_check():
     return {"status": "OK", "service": "AI Service"}

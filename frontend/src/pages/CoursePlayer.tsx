@@ -14,6 +14,12 @@ const CoursePlayer = () => {
   const [activeLesson, setActiveLesson] = useState<any>(null);
   const [progress, setProgress] = useState<any[]>([]);
 
+  // AI Chat State
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatQuery, setChatQuery] = useState('');
+  const [chatHistory, setChatHistory] = useState<{role: string, text: string}[]>([]);
+  const [isChatLoading, setIsChatLoading] = useState(false);
+
   useEffect(() => {
     if (id) {
       fetchCourseDetails();
@@ -62,6 +68,30 @@ const CoursePlayer = () => {
 
   const isLessonComplete = (lessonId: string) => {
     return progress.some((p) => p.lessonId === lessonId && p.completed);
+  };
+
+  const handleChatSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatQuery.trim()) return;
+
+    const userMessage = { role: 'user', text: chatQuery };
+    setChatHistory((prev) => [...prev, userMessage]);
+    setChatQuery('');
+    setIsChatLoading(true);
+
+    try {
+      const response = await axios.post(
+        'http://localhost:3000/api/v1/chat',
+        { courseId: id, query: userMessage.text },
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      setChatHistory((prev) => [...prev, { role: 'ai', text: response.data.answer }]);
+    } catch (error) {
+      console.error('Chat error:', error);
+      setChatHistory((prev) => [...prev, { role: 'ai', text: 'Sorry, I am having trouble connecting to the knowledge base right now.' }]);
+    } finally {
+      setIsChatLoading(false);
+    }
   };
 
   if (!course) return <div className="p-10 text-center">Loading Course...</div>;
@@ -165,7 +195,48 @@ const CoursePlayer = () => {
             <p className="text-gray-500 text-center mt-20">Select a lesson from the curriculum to begin.</p>
           )}
         </div>
+        {/* AI Tutor Chat Widget */}
+      <div className="fixed bottom-4 right-4 z-50">
+        {!isChatOpen ? (
+          <button 
+            onClick={() => setIsChatOpen(true)}
+            className="bg-blue-600 text-white rounded-full p-4 shadow-lg hover:bg-blue-700 transition"
+          >
+            💬 Ask AI Tutor
+          </button>
+        ) : (
+          <div className="bg-white border rounded-lg shadow-xl w-80 h-96 flex flex-col">
+            <div className="bg-blue-600 text-white p-3 rounded-t-lg flex justify-between items-center">
+              <span className="font-bold">AI Tutor</span>
+              <button onClick={() => setIsChatOpen(false)} className="text-white hover:text-gray-200">
+                ✖
+              </button>
+            </div>
+            <div className="flex-1 p-3 overflow-y-auto bg-gray-50 flex flex-col gap-2">
+              {chatHistory.map((msg, idx) => (
+                <div key={idx} className={`p-2 rounded max-w-[85%] ${msg.role === 'user' ? 'bg-blue-100 self-end text-blue-900' : 'bg-gray-200 self-start text-gray-800'}`}>
+                  {msg.text}
+                </div>
+              ))}
+              {isChatLoading && <div className="p-2 rounded bg-gray-200 self-start text-gray-800 animate-pulse">Thinking...</div>}
+            </div>
+            <form onSubmit={handleChatSubmit} className="p-2 border-t flex gap-2">
+              <input 
+                type="text" 
+                value={chatQuery}
+                onChange={(e) => setChatQuery(e.target.value)}
+                placeholder="Ask about this course..."
+                className="flex-1 border p-2 rounded outline-none text-sm"
+                disabled={isChatLoading}
+              />
+              <button type="submit" disabled={isChatLoading} className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700">
+                Send
+              </button>
+            </form>
+          </div>
+        )}
       </div>
+    </div>
     </div>
   );
 };

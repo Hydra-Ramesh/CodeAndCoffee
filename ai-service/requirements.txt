@@ -8,3 +8,4 @@ pydantic
 python-dotenv
 PyPDF2
 requests
+langchain-google-genai
