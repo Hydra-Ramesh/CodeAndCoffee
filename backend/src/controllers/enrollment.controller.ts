@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import Course from '../models/Course';
+import { addNotificationJob } from '../jobs/notificationQueue';
 
 export const enrollInCourse = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -39,6 +40,9 @@ export const enrollInCourse = async (req: Request, res: Response): Promise<void>
         courseId,
       },
     });
+
+    // Background Job: Send Welcome Email
+    await addNotificationJob('enrollment', { userId, courseId });
 
     res.status(201).json({ message: 'Enrolled successfully', enrollment });
   } catch (error) {

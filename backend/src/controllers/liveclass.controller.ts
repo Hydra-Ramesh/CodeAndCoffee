@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
+import { addNotificationJob } from '../jobs/notificationQueue';
 
 export const scheduleClass = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -21,6 +22,14 @@ export const scheduleClass = async (req: Request, res: Response): Promise<void> 
         teacherId,
         status: 'SCHEDULED',
       },
+    });
+
+    // Background Job: Notify enrolled students
+    await addNotificationJob('live_class_scheduled', { 
+      teacherId, 
+      courseId, 
+      title, 
+      startTime: liveClass.startTime 
     });
 
     res.status(201).json({ message: 'Live class scheduled successfully', liveClass });

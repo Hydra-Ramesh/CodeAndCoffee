@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import connectMongo from './config/mongoose';
 import prisma from './config/prisma';
 import './config/redis'; // Initializes redis connection
+import './jobs/notificationWorker'; // Initializes the BullMQ worker
 
 dotenv.config();
 
