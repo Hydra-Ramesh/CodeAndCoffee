@@ -1,10 +1,11 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 
 import AdminDashboard from './pages/AdminDashboard';
 import TeacherDashboard from './pages/TeacherDashboard';
 import StudentDashboard from './pages/StudentDashboard';
+import CoursePlayer from './pages/CoursePlayer';
 
 // Dummy Pages (To be built out fully)
 const Login = () => <div className="p-10 text-center"><h1 className="text-3xl text-primary font-bold">Login Page</h1></div>;
@@ -42,7 +43,7 @@ const ProtectedRoute = ({ children, requiredRoles }: { children: React.ReactNode
 
 function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
@@ -55,6 +56,14 @@ function App() {
           } 
         />
         <Route 
+          path="/player/:id" 
+          element={
+            <ProtectedRoute>
+              <CoursePlayer />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
           path="/*" 
           element={
             <ProtectedRoute>
@@ -63,7 +72,7 @@ function App() {
           } 
         />
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }
 

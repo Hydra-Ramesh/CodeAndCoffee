@@ -27,6 +27,8 @@ model User {
 
   sessions      Session[]
   oauthAccounts OAuthAccount[]
+  enrollments   Enrollment[]
+  progress      Progress[]
 }
 
 model Session {
@@ -52,4 +54,26 @@ model OAuthAccount {
   createdAt         DateTime @default(now())
 
   @@unique([provider, providerAccountId])
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String   // References MongoDB Course ID
+  enrolledAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
+model Progress {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId       String   // References MongoDB Course ID
+  lessonId       String   // References MongoDB Lesson ID
+  completed      Boolean  @default(false)
+  lastAccessedAt DateTime @default(now())
+
+  @@unique([userId, courseId, lessonId])
 }

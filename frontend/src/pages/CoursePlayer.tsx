@@ -1,0 +1,173 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { useAuthStore } from '../store/authStore';
+
+// We mock the full structure for now since the backend getCourseById isn't fully populating modules deeply yet,
+// but we'll build the UI to handle it.
+const CoursePlayer = () => {
+  const { id } = useParams();
+  const { accessToken } = useAuthStore();
+  const navigate = useNavigate();
+
+  const [course, setCourse] = useState<any>(null);
+  const [activeLesson, setActiveLesson] = useState<any>(null);
+  const [progress, setProgress] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (id) {
+      fetchCourseDetails();
+      fetchProgress();
+    }
+  }, [id]);
+
+  const fetchCourseDetails = async () => {
+    try {
+      const response = await axios.get(`http://localhost:3000/api/v1/courses/${id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      setCourse(response.data);
+      // Auto select first lesson if exists
+      if (response.data.modules?.length > 0 && response.data.modules[0].lessons?.length > 0) {
+        setActiveLesson(response.data.modules[0].lessons[0]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch course details:', error);
+    }
+  };
+
+  const fetchProgress = async () => {
+    try {
+      const response = await axios.get(`http://localhost:3000/api/v1/enrollments/progress/${id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      setProgress(response.data);
+    } catch (error) {
+      console.error('Failed to fetch progress:', error);
+    }
+  };
+
+  const markLessonComplete = async (lessonId: string) => {
+    try {
+      await axios.post(
+        'http://localhost:3000/api/v1/enrollments/progress',
+        { courseId: id, lessonId, completed: true },
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      fetchProgress();
+    } catch (error) {
+      console.error('Failed to mark complete:', error);
+    }
+  };
+
+  const isLessonComplete = (lessonId: string) => {
+    return progress.some((p) => p.lessonId === lessonId && p.completed);
+  };
+
+  if (!course) return <div className="p-10 text-center">Loading Course...</div>;
+
+  return (
+    <div className="flex h-screen bg-gray-50">
+      {/* Sidebar - Course Curriculum */}
+      <div className="w-80 bg-white border-r overflow-y-auto">
+        <div className="p-4 border-b">
+          <button onClick={() => navigate('/')} className="text-sm text-blue-600 mb-2 hover:underline">
+            &larr; Back to Dashboard
+          </button>
+          <h2 className="font-bold text-lg">{course.title}</h2>
+        </div>
+        
+        <div className="p-4">
+          {course.modules?.length === 0 ? (
+            <p className="text-gray-500 text-sm">No modules available yet.</p>
+          ) : (
+            course.modules?.map((module: any, mIdx: number) => (
+              <div key={mIdx} className="mb-4">
+                <h3 className="font-bold text-gray-700 text-sm mb-2">{module.title}</h3>
+                <ul className="space-y-1">
+                  {module.lessons?.map((lesson: any, lIdx: number) => {
+                    const completed = isLessonComplete(lesson._id);
+                    const isActive = activeLesson?._id === lesson._id;
+                    
+                    return (
+                      <li 
+                        key={lIdx} 
+                        className={`p-2 rounded cursor-pointer text-sm flex items-center justify-between ${isActive ? 'bg-blue-50 text-blue-700 font-medium' : 'hover:bg-gray-100 text-gray-600'}`}
+                        onClick={() => setActiveLesson(lesson)}
+                      >
+                        <span>{lIdx + 1}. {lesson.title}</span>
+                        {completed && <span className="text-green-500 text-xs">✔</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col overflow-y-auto">
+        <div className="bg-gray-900 text-white flex-1 p-10 flex flex-col items-center justify-center min-h-[400px]">
+          {activeLesson?.videoUrl ? (
+            <div className="w-full max-w-4xl aspect-video bg-black rounded flex items-center justify-center">
+              <span className="text-gray-500">[ Video Player Placeholder for {activeLesson.videoUrl} ]</span>
+            </div>
+          ) : (
+            <div className="w-full max-w-4xl aspect-video bg-gray-800 rounded flex items-center justify-center">
+              <span className="text-gray-400">No video available for this lesson.</span>
+            </div>
+          )}
+        </div>
+
+        <div className="p-10 max-w-4xl w-full mx-auto bg-white flex-1">
+          {activeLesson ? (
+            <div>
+              <div className="flex justify-between items-center mb-6">
+                <h1 className="text-3xl font-bold">{activeLesson.title}</h1>
+                {!isLessonComplete(activeLesson._id) && (
+                  <button 
+                    onClick={() => markLessonComplete(activeLesson._id)}
+                    className="bg-green-600 text-white px-4 py-2 rounded font-bold hover:bg-green-700"
+                  >
+                    Mark as Complete
+                  </button>
+                )}
+              </div>
+              <div className="prose max-w-none text-gray-700">
+                <p>{activeLesson.description}</p>
+                {activeLesson.content && <p className="mt-4 whitespace-pre-wrap">{activeLesson.content}</p>}
+              </div>
+
+              {activeLesson.assignments?.length > 0 && (
+                <div className="mt-10 border-t pt-6">
+                  <h3 className="font-bold text-xl mb-4">Assignments</h3>
+                  <ul className="space-y-4">
+                    {activeLesson.assignments.map((assignment: any, aIdx: number) => (
+                      <li key={aIdx} className="p-4 border rounded bg-gray-50 flex justify-between items-center">
+                        <div>
+                          <h4 className="font-bold">{assignment.title}</h4>
+                          <p className="text-sm text-gray-600">{assignment.description}</p>
+                        </div>
+                        {assignment.pdfUrl && (
+                          <a href={assignment.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 font-bold text-sm hover:underline">
+                            View PDF
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-gray-500 text-center mt-20">Select a lesson from the curriculum to begin.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CoursePlayer;
