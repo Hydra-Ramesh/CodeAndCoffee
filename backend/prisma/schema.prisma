@@ -30,6 +30,7 @@ model User {
   enrollments    Enrollment[]
   progress       Progress[]
   teacherClasses LiveClass[] @relation("TeacherClasses")
+  submissions    Submission[]
 }
 
 model Session {
@@ -90,4 +91,18 @@ model LiveClass {
   endTime     DateTime
   status      String   @default("SCHEDULED") // SCHEDULED, LIVE, COMPLETED, CANCELLED
   createdAt   DateTime @default(now())
+}
+
+model Submission {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String   // References MongoDB Course ID
+  assignmentId String   // References MongoDB Assignment ID (inside Lesson)
+  answer       String   @db.Text
+  aiScore      Int?
+  aiFeedback   String?  @db.Text
+  submittedAt  DateTime @default(now())
+
+  @@unique([userId, assignmentId])
 }

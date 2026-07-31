@@ -20,12 +20,39 @@ const CoursePlayer = () => {
   const [chatHistory, setChatHistory] = useState<{role: string, text: string}[]>([]);
   const [isChatLoading, setIsChatLoading] = useState(false);
 
+  // Assignment Submission State
+  const [submissionAnswers, setSubmissionAnswers] = useState<{[key: string]: string}>({});
+  const [submissionResults, setSubmissionResults] = useState<{[key: string]: any}>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   useEffect(() => {
     if (id) {
       fetchCourseDetails();
       fetchProgress();
     }
   }, [id]);
+
+  useEffect(() => {
+    if (activeLesson?.assignments) {
+      activeLesson.assignments.forEach((assignment: any) => {
+        fetchSubmission(assignment._id);
+      });
+    }
+  }, [activeLesson]);
+
+  const fetchSubmission = async (assignmentId: string) => {
+    try {
+      const response = await axios.get(`http://localhost:3000/api/v1/submissions/${assignmentId}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      setSubmissionResults(prev => ({
+        ...prev,
+        [assignmentId]: response.data
+      }));
+    } catch (error) {
+      // 404 just means no submission yet, which is fine
+    }
+  };
 
   const fetchCourseDetails = async () => {
     try {
@@ -91,6 +118,35 @@ const CoursePlayer = () => {
       setChatHistory((prev) => [...prev, { role: 'ai', text: 'Sorry, I am having trouble connecting to the knowledge base right now.' }]);
     } finally {
       setIsChatLoading(false);
+    }
+  };
+
+  const handleAssignmentSubmit = async (assignmentId: string, description: string) => {
+    const answer = submissionAnswers[assignmentId];
+    if (!answer || !answer.trim()) return;
+
+    setIsSubmitting(true);
+    try {
+      const response = await axios.post(
+        'http://localhost:3000/api/v1/submissions',
+        { 
+          courseId: id,
+          assignmentId,
+          assignmentDescription: description,
+          answer
+        },
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      
+      setSubmissionResults(prev => ({
+        ...prev,
+        [assignmentId]: response.data.submission
+      }));
+    } catch (error) {
+      console.error('Submission error:', error);
+      alert('Failed to submit assignment. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -175,16 +231,47 @@ const CoursePlayer = () => {
                   <h3 className="font-bold text-xl mb-4">Assignments</h3>
                   <ul className="space-y-4">
                     {activeLesson.assignments.map((assignment: any, aIdx: number) => (
-                      <li key={aIdx} className="p-4 border rounded bg-gray-50 flex justify-between items-center">
-                        <div>
-                          <h4 className="font-bold">{assignment.title}</h4>
-                          <p className="text-sm text-gray-600">{assignment.description}</p>
+                      <li key={aIdx} className="p-4 border rounded bg-gray-50 flex flex-col">
+                        <div className="flex justify-between items-start mb-2">
+                          <div>
+                            <h4 className="font-bold">{assignment.title}</h4>
+                            <p className="text-sm text-gray-600">{assignment.description}</p>
+                          </div>
+                          {assignment.pdfUrl && (
+                            <a href={assignment.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 font-bold text-sm hover:underline">
+                              View PDF
+                            </a>
+                          )}
                         </div>
-                        {assignment.pdfUrl && (
-                          <a href={assignment.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 font-bold text-sm hover:underline">
-                            View PDF
-                          </a>
-                        )}
+                        
+                        {/* Submission Area */}
+                        <div className="mt-2 pt-2 border-t">
+                          {submissionResults[assignment._id] ? (
+                            <div className="bg-blue-50 p-3 rounded border border-blue-100">
+                              <h5 className="font-bold text-blue-800 text-sm mb-1">AI Evaluation Result</h5>
+                              <p className="text-sm font-semibold mb-2">Score: {submissionResults[assignment._id].aiScore}/100</p>
+                              <div className="text-sm text-gray-700 whitespace-pre-wrap">{submissionResults[assignment._id].aiFeedback}</div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col gap-2">
+                              <textarea 
+                                className="w-full border p-2 rounded text-sm" 
+                                rows={3} 
+                                placeholder="Type your answer here..."
+                                value={submissionAnswers[assignment._id] || ''}
+                                onChange={(e) => setSubmissionAnswers(prev => ({...prev, [assignment._id]: e.target.value}))}
+                                disabled={isSubmitting}
+                              ></textarea>
+                              <button 
+                                onClick={() => handleAssignmentSubmit(assignment._id, assignment.description)}
+                                disabled={isSubmitting}
+                                className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm font-bold self-end hover:bg-blue-700 disabled:opacity-50"
+                              >
+                                {isSubmitting ? 'Evaluating...' : 'Submit Answer'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </li>
                     ))}
                   </ul>
